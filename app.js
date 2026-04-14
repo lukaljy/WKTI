@@ -15,11 +15,7 @@
     startScreen: $("#start-screen"),
     quizScreen: $("#quiz-screen"),
     resultScreen: $("#result-screen"),
-    typesScreen: $("#types-screen"),
-    dimensionsScreen: $("#dimensions-screen"),
     startButton: $("#start-btn"),
-    typesButton: $("#types-btn"),
-    dimensionsButton: $("#dimensions-btn"),
     modeSwitch: $("#mode-switch"),
     modeDesc: $("#mode-desc"),
     nextButton: $("#next-btn"),
@@ -40,17 +36,13 @@
     resultArt: $("#result-art"),
     radarChart: $("#radar-chart"),
     dimensionList: $("#dimension-list"),
-    shareText: $("#share-text"),
-    typeList: $("#type-list"),
-    dimensionLibrary: $("#dimension-library")
+    shareText: $("#share-text")
   };
 
   const screens = [
     elements.startScreen,
     elements.quizScreen,
-    elements.resultScreen,
-    elements.typesScreen,
-    elements.dimensionsScreen
+    elements.resultScreen
   ].filter(Boolean);
 
   function init() {
@@ -67,17 +59,11 @@
     elements.nextButton.addEventListener("click", goNext);
     elements.restartButton.addEventListener("click", restartTest);
     elements.copyButton.addEventListener("click", copyShareText);
-    elements.typesButton.addEventListener("click", () => showScreen("types"));
-    elements.dimensionsButton.addEventListener("click", () => showScreen("dimensions"));
-    document.querySelectorAll("[data-back-home]").forEach((button) => {
-      button.addEventListener("click", () => showScreen("start"));
-    });
     window.addEventListener("resize", () => {
       if (state.result) drawRadarChart(state.result.displayScores, state.result.mode);
     });
 
     renderModeButtons();
-    renderReferencePages();
     updateStartButton();
   }
 
@@ -87,10 +73,6 @@
 
   function modeDimensionKeys(mode) {
     return mode.internalDimensions.map((dimension) => dimension.key);
-  }
-
-  function modeDimensionLabels(mode) {
-    return Object.fromEntries(mode.internalDimensions.map((dimension) => [dimension.key, dimension.label]));
   }
 
   function renderModeButtons() {
@@ -174,7 +156,6 @@
           <span class="option-label">${escapeHtml(option.label)}</span>
           <span class="option-content">
             <span class="option-text">${escapeHtml(option.text)}</span>
-            <span class="score-chips">${renderEffectChips(option.effects, mode)}</span>
           </span>
         </button>
       `;
@@ -348,59 +329,6 @@
     }).join("");
   }
 
-  function renderEffectChips(effects, mode) {
-    const labels = modeDimensionLabels(mode);
-    const displayEffects = expandEffects(effects, mode);
-
-    return Object.entries(displayEffects).map(([key, value]) => {
-      const className = value >= 0 ? "score-chip is-positive" : "score-chip is-negative";
-      const sign = value >= 0 ? "+" : "";
-      return `<span class="${className}">${escapeHtml(labels[key] || key)} ${sign}${value}</span>`;
-    }).join("");
-  }
-
-  function renderReferencePages() {
-    renderTypeLibrary();
-    renderDimensionLibrary();
-  }
-
-  function renderTypeLibrary() {
-    if (!elements.typeList) return;
-
-    elements.typeList.innerHTML = state.questionModes.map((mode) => {
-      const labels = modeDimensionLabels(mode);
-      const keys = modeDimensionKeys(mode);
-      const cards = mode.personalityTypes.map((type, index) => {
-        const chips = Object.entries(type.profile)
-          .filter(([key]) => keys.includes(key))
-          .sort((a, b) => Math.abs(b[1] - 50) - Math.abs(a[1] - 50))
-          .slice(0, 6)
-          .map(([key, value]) => `<span class="profile-chip">${escapeHtml(labels[key] || key)} ${Math.round(value)}</span>`)
-          .join("");
-
-        return `
-          <article class="type-card">
-            ${renderRoleImage(type, mode, "type-role-image")}
-            <div class="card-kicker">${String(index + 1).padStart(2, "0")} · ${escapeHtml(type.code)}</div>
-            <h3>${escapeHtml(type.name)}</h3>
-            <p class="card-tagline">${escapeHtml(type.tagline)}</p>
-            <div class="profile-chips">${chips}</div>
-          </article>
-        `;
-      }).join("");
-
-      return `
-        <section class="library-mode-block">
-          <div class="library-mode-title">
-            <p class="eyebrow">${escapeHtml(mode.badge)}</p>
-            <h3>${escapeHtml(mode.label)}</h3>
-          </div>
-          <div class="library-list">${cards}</div>
-        </section>
-      `;
-    }).join("");
-  }
-
   function renderRoleImage(type, mode, className) {
     const art = getRoleArt(type, mode);
     const src = makeRoleImageDataUri(type, art);
@@ -501,56 +429,6 @@
       default:
         return `<path ${common} d="M210 118 L300 190 V320 L210 372 L120 320 V190 Z"/><circle cx="210" cy="246" r="48" fill="#071008" stroke="${secondary}" stroke-width="8"/>`;
     }
-  }
-
-  function renderDimensionLibrary() {
-    if (!elements.dimensionLibrary) return;
-
-    elements.dimensionLibrary.innerHTML = state.questionModes.map((mode) => {
-      const labels = modeDimensionLabels(mode);
-      const internalCards = mode.internalDimensions.map((dimension) => {
-        const detail = mode.dimensionDetails?.[dimension.key] || {};
-        return `
-          <article class="dimension-card">
-            <div class="card-kicker">${escapeHtml(dimension.key)}</div>
-            <h3>${escapeHtml(dimension.label)}</h3>
-            <p><strong>高分：</strong>${escapeHtml(detail.high || "更靠近该维度高分端。")}</p>
-            <p><strong>低分：</strong>${escapeHtml(detail.low || "更靠近该维度低分端。")}</p>
-          </article>
-        `;
-      }).join("");
-
-      const displayCards = mode.displayDimensions.map((dimension) => `
-        <article class="dimension-card">
-          <div class="card-kicker">${escapeHtml(dimension.key)}</div>
-          <h3>${escapeHtml(dimension.label)}</h3>
-          <p><strong>展示：</strong>${escapeHtml(describeDisplayFormula(dimension, labels))}</p>
-        </article>
-      `).join("");
-
-      return `
-        <section class="dimension-section">
-          <h3>${escapeHtml(mode.label)} · 底层维度</h3>
-          <div class="dimension-grid-large">${internalCards}</div>
-        </section>
-        <section class="dimension-section">
-          <h3>${escapeHtml(mode.label)} · 结果页展示维度</h3>
-          <div class="dimension-grid-large">${displayCards}</div>
-        </section>
-      `;
-    }).join("");
-  }
-
-  function describeDisplayFormula(dimension, labels) {
-    const keys = dimension.dimensions || [dimension.primary, dimension.secondary].filter(Boolean);
-    const names = keys.map((key) => labels[key] || key);
-
-    if (dimension.formula === "lowGate") {
-      return `${names.join("、")} 低分门槛加权`;
-    }
-
-    if (names.length === 1) return `${names[0]} 直接展示`;
-    return `${names.join("、")} 简单平均`;
   }
 
   function drawRadarChart(displayScores, mode) {
